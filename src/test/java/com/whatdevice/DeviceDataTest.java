@@ -164,10 +164,22 @@ public class DeviceDataTest {
 
     /** 광고 마크업: 발급된 슬롯은 PC·모바일 쌍으로 나오고, 없는 슬롯은 빈 문자열이다. */
     private static void verifyAds(List<BuildSite.Device> devices) {
+        String label = "<p class=\"ad-label\">광고</p>";
         for (int slot = 0; slot < Ads.AD_SLOTS.length; slot++) {
-            assert count(Ads.adSlotHtml(slot), "class=\"kakao_ad_area") == 2 : "slot " + slot;
+            String ad = Ads.adSlotHtml(slot);
+            assert ad.startsWith("<aside class=\"ad-slot\" aria-label=\"광고\" ") && !ad.contains("aria-hidden");
+            assert count(ad, "class=\"kakao_ad_area") == 2 : "slot " + slot;
+            assert count(ad, label) == 1 && ad.indexOf(label) < ad.indexOf("<ins") : "애드핏 광고 표시";
         }
         assert Ads.adSlotHtml(Ads.AD_SLOTS.length).isEmpty();
+        String coupang = Ads.coupangHtml();
+        assert coupang.startsWith("<aside class=\"coupang-slot\" aria-label=\"광고\">");
+        assert count(coupang, label) == 1 : "쿠팡 광고 표시";
+        int note = coupang.indexOf("<p class=\"coupang-note\">이 사이트는 쿠팡 파트너스 활동의 일환으로, "
+                + "이에 따른 일정액의 수수료를 제공받습니다.</p>");
+        assert note >= 0 && coupang.indexOf(label) < note && note < coupang.indexOf("<script>")
+                : "쿠팡 광고 표시와 수수료 문구 순서";
+
         // 허브는 계열별 소제목으로 나뉘고, 긴 목록에만 광고 1개가 들어간다.
         List<BuildSite.Device> longList = devices.subList(0, CategoryPages.MID_AD_MIN_ITEMS);
         String split = CategoryPages.familySections(longList);

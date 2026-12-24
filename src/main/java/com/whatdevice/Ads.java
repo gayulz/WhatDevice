@@ -7,6 +7,8 @@ package com.whatdevice;
  */
 final class Ads {
 
+    private static final String AD_LABEL = "  <p class=\"ad-label\">광고</p>\n";
+
     private Ads() {
     }
 
@@ -44,8 +46,9 @@ final class Ads {
         }
         StringBuilder sb = new StringBuilder();
         // CLS 방지용 예약 높이를 CSS 변수로 넘긴다(슬롯마다 크기가 달라서 인라인으로 지정).
-        sb.append("<div class=\"ad-slot\" aria-hidden=\"true\" style=\"--ad-h-mobile:")
+        sb.append("<aside class=\"ad-slot\" aria-label=\"광고\" style=\"--ad-h-mobile:")
           .append(s[5]).append("px;--ad-h-pc:").append(s[2]).append("px;\">\n");
+        sb.append(AD_LABEL);
         if (!pcUnit.isEmpty()) {
             sb.append("  <ins class=\"kakao_ad_area ad-pc\" style=\"display:none;\"\n")
               .append("       data-ad-unit=\"").append(pcUnit).append("\"\n")
@@ -58,7 +61,7 @@ final class Ads {
               .append("       data-ad-width=\"").append(s[4])
               .append("\" data-ad-height=\"").append(s[5]).append("\"></ins>\n");
         }
-        sb.append("</div>\n");
+        sb.append("</aside>\n");
         return sb.toString();
     }
 
@@ -77,18 +80,23 @@ final class Ads {
      * 광고 비중이 커지면 색인에 불리할 수 있어, 색인 상태를 본 뒤에 늘린다.
      */
     static String coupangHtml() {
-        return "<div class=\"coupang-slot\">\n"
+        return "<aside class=\"coupang-slot\" aria-label=\"광고\">\n"
+             + AD_LABEL
+             + "  <p class=\"coupang-note\">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>\n"
              + "  <script>\n"
              + "    (function () {\n"
-             + "      if (typeof PartnersCoupang === 'undefined') return;\n"
              + "      var box = document.currentScript.parentElement;\n"
-             + "      var w = Math.max(300, Math.min(" + COUPANG_WIDTH + ", box.clientWidth));\n"
+             + "      if (typeof PartnersCoupang === 'undefined') {\n"
+             + "        box.remove();\n"
+             + "        return;\n"
+             + "      }\n"
+             + "      var w = Math.min(" + COUPANG_WIDTH + ", box.clientWidth);\n"
              + "      new PartnersCoupang.G({\n"
              + "        id: " + COUPANG_ID + ", trackingCode: \"" + COUPANG_TRACKING + "\", subId: null,\n"
              + "        template: \"carousel\", width: String(w), height: \"" + COUPANG_HEIGHT + "\"\n"
              + "      });\n"
              + "    })();\n"
              + "  </script>\n"
-             + "</div>\n";
+             + "</aside>\n";
     }
 }

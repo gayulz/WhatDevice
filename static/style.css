@@ -222,16 +222,29 @@ h3 { font-size: 1.02rem; margin-top: 20px; }
 .content th, .content td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; font-size: .92rem; }
 .content th { background: var(--bg-soft); }
 
+.ad-slot, .coupang-slot {
+  --ad-label-height: 1.5rem;
+  margin: 48px auto;
+  text-align: center;
+}
+
+p.ad-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .8rem;
+  line-height: var(--ad-label-height);
+}
+
 /* ===== 광고 영역 (카카오 애드핏) =====
    PC(728x90)와 모바일(320x100) <ins>를 둘 다 박고 미디어 쿼리로 토글한다.
    카카오 SDK가 inline display:none 을 display:block 으로 바꾸므로,
    비활성 쪽은 !important 로 숨겨야 SDK 동작을 이긴다. */
 .ad-slot {
-  margin: 24px auto;
-  text-align: center;
-  /* CLS 방지용 예약 높이. 슬롯마다 크기가 달라 BuildSite 가 인라인 변수로 넘긴다. */
-  min-height: var(--ad-h-mobile, 100px);
+  margin-inline: calc((100% - 320px) / 2);
+  min-height: calc(var(--ad-h-mobile, 100px) + var(--ad-label-height));
 }
+.ad-slot .ad-label { visibility: hidden; }
+.ad-slot:has(iframe) .ad-label { visibility: visible; }
 .ad-slot .kakao_ad_area { margin: 0 auto; }
 
 /* 모바일(<768px): PC 광고 숨김, 모바일 광고 노출 */
@@ -240,7 +253,12 @@ h3 { font-size: 1.02rem; margin-top: 20px; }
 }
 /* 데스크톱(>=768px): 모바일 광고 숨김, PC 광고 노출, 높이 PC 기준 */
 @media (min-width: 768px) {
-  .ad-slot { min-height: var(--ad-h-pc, 90px); }
+  .ad-slot {
+    margin-inline: calc((100% - 728px) / 2);
+    min-height: calc(var(--ad-h-pc, 90px) + var(--ad-label-height));
+  }
+  /* 가이드 본문은 680px로 왼쪽에 붙어 있어, 위아래 광고와 같은 자리에 오도록 오른쪽으로 더 넓힌다. */
+  .content .ad-slot { margin-inline: -4px -44px; }
   .ad-slot .ad-mobile { display: none !important; }
 }
 
@@ -248,10 +266,20 @@ h3 { font-size: 1.02rem; margin-top: 20px; }
    발급 사이즈는 680x140. 스크립트가 컨테이너 폭에 맞춰 iframe 폭을 줄이므로
    가로 스크롤은 생기지 않는다. min-height 는 CLS 방지용 예약 높이. */
 .coupang-slot {
-  margin: 28px auto;
+  --banner-height: 140px;
   max-width: 680px;
-  min-height: 140px;
+  min-height: calc(var(--banner-height) + var(--ad-label-height) + 1.5rem + .5rem);
   overflow: hidden;
+}
+/* 수수료 문구가 여러 줄이어도 실제 문구 높이 아래에 배너 자리를 확보한다. */
+.coupang-slot:not(:has(iframe)) { padding-bottom: var(--banner-height); }
+p.coupang-note {
+  margin: 0 0 .5rem;
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 .coupang-slot iframe { display: block; margin: 0 auto; border: 0; }
 

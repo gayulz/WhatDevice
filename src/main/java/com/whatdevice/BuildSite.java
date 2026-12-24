@@ -188,8 +188,8 @@ public class BuildSite {
                     // 상단은 비우고 애드핏 2 + 쿠팡 1 로 제한한다. 색인이 확인되면 그때 늘린다.
                     .replace("{{AD_TOP}}", "")
                     .replace("{{AD_MID}}", Ads.adSlotHtml(1))      // 같은 계열 목록 아래
-                    .replace("{{AD_BOTTOM}}", Ads.coupangHtml())   // FAQ 아래
-                    .replace("{{AD_END}}", Ads.adSlotHtml(2))      // 뒤로가기 링크 아래
+                    .replace("{{AD_BOTTOM}}", Ads.coupangHtml())   // 뒤로 가기 링크 아래
+                    .replace("{{AD_END}}", Ads.adSlotHtml(2))      // 쿠팡 배너 아래
                     + SeoMarkup.script(
                             SeoMarkup.breadcrumb(new String[]{"홈", SITE_URL + "/"},
                                     new String[]{d.category, categoryUrl},
@@ -265,12 +265,11 @@ public class BuildSite {
             "  </div>\n" +
             "  <p class=\"count muted\">현재 " + total + "개 기기 수록 (iPhone " + iphone + " · iPad " + ipad + " · Mac " + mac + " · Watch " + watch + " · iPod " + ipod + " · Simulator " + simulator + ")</p>\n" +
             "</section>\n" +
-            Ads.adSlotHtml(0) +
             "<section id=\"results\" class=\"results\" aria-live=\"polite\"></section>\n" +
             Ads.coupangHtml() +
             // 검색 결과는 JS 가 그리므로 크롤러에게는 빈 영역이다. 크롤 경로 확보를 위해
             // 카테고리 허브와 기기 링크를 정적 HTML 로 함께 내보낸다.
-            CategoryPages.homeSections(byCategory, readContent("home-intro.html")) +
+            CategoryPages.homeSections(byCategory, readContent("home-intro.html") + Ads.adSlotHtml(0)) +
             Ads.adSlotHtml(2) +
             SeoMarkup.script(SeoMarkup.webSite());
 
