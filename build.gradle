@@ -45,6 +45,12 @@ tasks.register('verifyDevices', JavaExec) {
     workingDir = projectDir
 }
 
+// 검색(static/search.js) 동작 검증. Node 가 필요하다.
+tasks.register('verifySearch', Exec) {
+    workingDir = projectDir
+    commandLine 'node', 'src/test/js/search-test.js'
+}
+
 tasks.named('check') {
-    dependsOn 'verifyDevices'
+    dependsOn 'verifyDevices', 'verifySearch'
 }

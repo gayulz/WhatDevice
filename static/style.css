@@ -320,5 +320,10 @@ p.coupang-note {
 
 .footer-categories { margin-bottom: 6px; }
 
+/* Mac 허브의 제품군 목차. scroll-margin 은 고정 헤더(60px)에 제목이 가리지 않게 한다. */
+.line-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0; }
+.line-nav a { color: var(--accent); }
+.mac-line { scroll-margin-top: 68px; }
+
 /* [hidden] 이 display:grid/flex 에 덮이지 않도록 (검색 중 정적 목록 숨김용) */
 [hidden] { display: none !important; }

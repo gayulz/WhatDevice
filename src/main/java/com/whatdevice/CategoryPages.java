@@ -137,6 +137,12 @@ final class CategoryPages {
     /** 이 개수 이상이면 허브 목록을 가운데에서 끊어 광고를 넣는다. */
     static final int MID_AD_MIN_ITEMS = 30;
 
+    /** 긴 목록에서 절반을 넘기는 묶음 뒤에만 광고 1개를 돌려준다. shown 은 앞 묶음까지 나온 기기 수다. */
+    private static String midAd(int total, int shown, int added) {
+        boolean crossesHalf = shown < total / 2 && shown + added >= total / 2;
+        return total >= MID_AD_MIN_ITEMS && crossesHalf ? Ads.adSlotHtml(1) : "";
+    }
+
     /**
      * 허브의 기기 목록을 식별자 계열(iPhone15,x 등)별 소제목으로 나눈다.
      * 링크만 나열한 허브가 "크롤링됨 - 색인 생성되지 않음" 판정을 받아(2026-11 GSC, ipad.html),
@@ -150,7 +156,6 @@ final class CategoryPages {
         }
         StringBuilder sb = new StringBuilder();
         int shown = 0;
-        boolean adPlaced = list.size() < MID_AD_MIN_ITEMS;
         for (Map.Entry<String, List<BuildSite.Device>> f : families.entrySet()) {
             List<BuildSite.Device> members = f.getValue();
             String key = BuildSite.esc(f.getKey());
@@ -167,13 +172,59 @@ final class CategoryPages {
               .append("  <ul class=\"related-list device-index\">\n")
               .append(deviceLinks(members, "../", 0))
               .append("  </ul>\n</section>\n");
+            sb.append(midAd(list.size(), shown, members.size()));
             shown += members.size();
-            if (!adPlaced && shown >= list.size() / 2) {
-                sb.append(Ads.adSlotHtml(1));
-                adPlaced = true;
-            }
         }
         return sb.toString();
+    }
+
+    /** Mac 허브의 제품군. 이 순서로 보여 준다. */
+    static final List<String> MAC_LINES = List.of("MacBook Pro", "MacBook Air", "MacBook Neo", "MacBook",
+            "iMac", "Mac mini", "Mac Studio", "Mac Pro");
+
+    /** 어느 제품군에도 맞지 않는 Mac 이 조용히 빠지지 않게 담는 묶음. */
+    static final String MAC_OTHER = "기타";
+
+    /** 기종명("MacBook Pro (14-inch, 2021)")이 속한 제품군. iMac Pro 는 iMac 으로 묶는다. */
+    static String macLineOf(String name) {
+        String head = name.startsWith("iMac Pro (") ? "iMac (" : name;
+        for (String line : MAC_LINES) {
+            if (head.startsWith(line + " (")) {
+                return line;
+            }
+        }
+        return MAC_OTHER;
+    }
+
+    /**
+     * Mac 허브의 목록. Mac 은 "Mac14,2" 만으로는 제품군을 알 수 없어 계열 대신 제품군으로 묶고 앞에 목차를 둔다.
+     * 긴 목록(MID_AD_MIN_ITEMS 이상)은 절반을 넘긴 제품군 뒤에 애드핏 1번을 한 번 둔다.
+     */
+    static String macLineSections(List<BuildSite.Device> list) {
+        Map<String, List<BuildSite.Device>> lines = new LinkedHashMap<>();
+        MAC_LINES.forEach(line -> lines.put(line, new ArrayList<>()));
+        lines.put(MAC_OTHER, new ArrayList<>());
+        list.forEach(d -> lines.get(macLineOf(d.name)).add(d));
+        lines.values().removeIf(List::isEmpty);
+
+        StringBuilder toc = new StringBuilder("<nav class=\"line-nav\" aria-label=\"Mac 제품군\">\n");
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        for (Map.Entry<String, List<BuildSite.Device>> e : lines.entrySet()) {
+            String line = e.getKey();
+            String id = line.equals(MAC_OTHER) ? "mac-other" : line.toLowerCase().replace(' ', '-');
+            List<BuildSite.Device> members = e.getValue();
+            toc.append("  <a href=\"#").append(id).append("\">").append(line).append("</a>\n");
+            sb.append("<section class=\"mac-line\" id=\"").append(id).append("\">\n")
+              .append("  <h2>").append(line).append(" <span class=\"muted\">").append(members.size())
+              .append("종</span></h2>\n")
+              .append("  <ul class=\"related-list device-index\">\n")
+              .append(deviceLinks(members, "../", 0))
+              .append("  </ul>\n</section>\n");
+            sb.append(midAd(list.size(), shown, members.size()));
+            shown += members.size();
+        }
+        return toc.append("</nav>\n").append(sb).toString();
     }
 
     /** content/hub-{slug}.html 의 카테고리 소개문. 파일이 없으면 빈 문자열. */
@@ -188,36 +239,46 @@ final class CategoryPages {
         Path dir = BuildSite.DIST.resolve("category");
         Files.createDirectories(dir);
         for (Map.Entry<String, List<BuildSite.Device>> e : byCategory.entrySet()) {
-            String category = BuildSite.esc(e.getKey());
-            List<BuildSite.Device> list = e.getValue();
-            String canonical = BuildSite.SITE_URL + "/category/" + slugOf(e.getKey()) + ".html";
-
-            String main =
-                    "<nav class=\"breadcrumb\" aria-label=\"위치\">\n"
-                  + "  <a href=\"../index.html\">홈</a>\n"
-                  + "  <span class=\"sep\">›</span>\n"
-                  + "  <span>" + category + "</span>\n"
-                  + "</nav>\n"
-                  + "<h1>" + category + " 기기 식별자 전체 목록</h1>\n"
-                  + "<p class=\"lead\">" + category + " 계열 " + list.size()
-                  + "종의 애플 모델 식별자와 기종명입니다. 항목을 누르면 상세 정보로 이동합니다.</p>\n"
-                  + introduction(e.getKey())
-                  + familySections(list)
-                  + Ads.coupangHtml()
-                  + Ads.adSlotHtml(2)
-                  + SeoMarkup.script(SeoMarkup.breadcrumb(
-                          new String[]{"홈", BuildSite.SITE_URL + "/"},
-                          new String[]{e.getKey(), canonical}));
-
-            String title = e.getKey() + " 기기 식별자 전체 목록 (" + list.size() + "종) | "
-                    + BuildSite.SITE_NAME;
-            String desc = e.getKey() + " 계열 애플 모델 식별자 " + list.size()
-                    + "종을 기종명과 함께 정리한 목록입니다.";
-
-            String html = BuildSite.renderLayout(layout, "../", title, desc, canonical, main, "");
             Files.write(dir.resolve(slugOf(e.getKey()) + ".html"),
-                    html.getBytes(StandardCharsets.UTF_8));
+                    hubHtml(e.getKey(), e.getValue(), layout).getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    /** 카테고리 허브 페이지 1개의 HTML. */
+    static String hubHtml(String key, List<BuildSite.Device> list, String layout) throws IOException {
+        String category = BuildSite.esc(key);
+        String canonical = BuildSite.SITE_URL + "/category/" + slugOf(key) + ".html";
+
+        boolean mac = key.equals("Mac");
+        // Mac 허브는 "맥북 모델명"으로 찾는 사람에게 닿도록 문구를 따로 둔다.
+        String heading = mac ? "맥북, 맥 모델명과 식별자 전체 목록" : key + " 기기 식별자 전체 목록";
+        String lead = mac
+                ? "맥북 프로, 맥북 에어, 아이맥 등 맥 " + list.size()
+                  + "종의 모델명과 모델 식별자를 제품군별로 정리했습니다. 항목을 누르면 상세 정보로 이동합니다."
+                : category + " 계열 " + list.size()
+                  + "종의 애플 모델 식별자와 기종명입니다. 항목을 누르면 상세 정보로 이동합니다.";
+        String desc = mac
+                ? "맥북 프로, 맥북 에어, 아이맥, 맥 미니 등 맥 " + list.size() + "종의 모델명과 식별자를 제품군별로 정리한 목록입니다."
+                : key + " 계열 애플 모델 식별자 " + list.size() + "종을 기종명과 함께 정리한 목록입니다.";
+
+        String main =
+                "<nav class=\"breadcrumb\" aria-label=\"위치\">\n"
+              + "  <a href=\"../index.html\">홈</a>\n"
+              + "  <span class=\"sep\">›</span>\n"
+              + "  <span>" + category + "</span>\n"
+              + "</nav>\n"
+              + "<h1>" + BuildSite.esc(heading) + "</h1>\n"
+              + "<p class=\"lead\">" + lead + "</p>\n"
+              + introduction(key)
+              + (mac ? macLineSections(list) : familySections(list))
+              + Ads.coupangHtml()
+              + Ads.adSlotHtml(2)
+              + SeoMarkup.script(SeoMarkup.breadcrumb(
+                      new String[]{"홈", BuildSite.SITE_URL + "/"},
+                      new String[]{key, canonical}));
+
+        String title = heading + " (" + list.size() + "종) | " + BuildSite.SITE_NAME;
+        return BuildSite.renderLayout(layout, "../", title, desc, canonical, main, "");
     }
 
     /** sitemap 에 넣을 허브 URL 목록. */

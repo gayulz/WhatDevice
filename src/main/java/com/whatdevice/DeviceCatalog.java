@@ -24,6 +24,66 @@ final class DeviceCatalog {
     // ===================== 1. 데이터 로드/병합 =====================
 
     /**
+     * 원본 미러의 오기와 빠진 표기를 고치는 표: {식별자, 원본의 옛값, 새값}.
+     * 칩은 세대 표기 뒤에 괄호로 붙인다. 세대로도 칩으로도 검색되게 세대 표기는 남긴다.
+     */
+    private static final String[][] NAME_CORRECTIONS = {
+            // 원본은 11인치 iPad Pro 의 세대를 같은 해 12.9인치의 세대로 적었다.
+            {"iPad8,1", "iPad Pro 11 inch 3rd Gen (WiFi)", "iPad Pro 11 inch 1st Gen (WiFi)"},
+            {"iPad8,2", "iPad Pro 11 inch 3rd Gen (1TB, WiFi)", "iPad Pro 11 inch 1st Gen (1TB, WiFi)"},
+            {"iPad8,3", "iPad Pro 11 inch 3rd Gen (WiFi+Cellular)", "iPad Pro 11 inch 1st Gen (WiFi+Cellular)"},
+            {"iPad8,4", "iPad Pro 11 inch 3rd Gen (1TB, WiFi+Cellular)", "iPad Pro 11 inch 1st Gen (1TB, WiFi+Cellular)"},
+            {"iPad8,9", "iPad Pro 11 inch 4th Gen (WiFi)", "iPad Pro 11 inch 2nd Gen (WiFi)"},
+            {"iPad8,10", "iPad Pro 11 inch 4th Gen (WiFi+Cellular)", "iPad Pro 11 inch 2nd Gen (WiFi+Cellular)"},
+            {"iPad13,4", "iPad Pro 11 inch 5th Gen", "iPad Pro 11-inch (3rd generation) (M1)"},
+            {"iPad13,5", "iPad Pro 11 inch 5th Gen", "iPad Pro 11-inch (3rd generation) (M1)"},
+            {"iPad13,6", "iPad Pro 11 inch 5th Gen", "iPad Pro 11-inch (3rd generation) (M1)"},
+            {"iPad13,7", "iPad Pro 11 inch 5th Gen", "iPad Pro 11-inch (3rd generation) (M1)"},
+            {"iPad16,5", "iPad Pro 12.9 inch 7th Gen (WiFi)", "iPad Pro 13-inch (M4) (Wi-Fi)"},
+            {"iPad16,6", "iPad Pro 12.9 inch 7th Gen (WiFi+Cellular)", "iPad Pro 13-inch (M4) (Wi-Fi + Cellular)"},
+            {"Watch5,9", "Apple Watch SE 40mm case (GPS)", "Apple Watch SE 1st Gen 40mm case (GPS)"},
+            {"Watch5,10", "Apple Watch SE 44mm case (GPS)", "Apple Watch SE 1st Gen 44mm case (GPS)"},
+            {"Watch5,11", "Apple Watch SE 40mm case (GPS+Cellular)", "Apple Watch SE 1st Gen 40mm case (GPS+Cellular)"},
+            {"Watch5,12", "Apple Watch SE 44mm case (GPS+Cellular)", "Apple Watch SE 1st Gen 44mm case (GPS+Cellular)"},
+            {"Watch6,10", "Apple Watch SE 40mm case (GPS)", "Apple Watch SE 2nd Gen 40mm case (GPS)"},
+            {"Watch6,11", "Apple Watch SE 44mm case (GPS)", "Apple Watch SE 2nd Gen 44mm case (GPS)"},
+            {"Watch6,12", "Apple Watch SE 40mm case (GPS+Cellular)", "Apple Watch SE 2nd Gen 40mm case (GPS+Cellular)"},
+            {"Watch6,13", "Apple Watch SE 44mm case (GPS+Cellular)", "Apple Watch SE 2nd Gen 44mm case (GPS+Cellular)"},
+            {"Watch7,19", "Apple Watch Series 11 42mm case (GPS+Celllular)", "Apple Watch Series 11 42mm case (GPS+Cellular)"},
+            {"Watch7,20", "Apple Watch Series 11 46mm case (GPS+Celllular)", "Apple Watch Series 11 46mm case (GPS+Cellular)"},
+            {"iPad6,11", "iPad (2017)", "iPad 5th Gen (2017)"},
+            {"iPad6,12", "iPad (2017)", "iPad 5th Gen (2017)"},
+            {"iPad13,8", "iPad Pro 12.9 inch 5th Gen", "iPad Pro 12.9 inch 5th Gen (M1)"},
+            {"iPad13,9", "iPad Pro 12.9 inch 5th Gen", "iPad Pro 12.9 inch 5th Gen (M1)"},
+            {"iPad13,10", "iPad Pro 12.9 inch 5th Gen", "iPad Pro 12.9 inch 5th Gen (M1)"},
+            {"iPad13,11", "iPad Pro 12.9 inch 5th Gen", "iPad Pro 12.9 inch 5th Gen (M1)"},
+            {"iPad13,16", "iPad Air 5th Gen (WiFi)", "iPad Air 5th Gen (M1) (WiFi)"},
+            {"iPad13,17", "iPad Air 5th Gen (WiFi+Cellular)", "iPad Air 5th Gen (M1) (WiFi+Cellular)"},
+            {"iPad14,3", "iPad Pro 11 inch 4th Gen (WiFi)", "iPad Pro 11 inch 4th Gen (M2) (WiFi)"},
+            {"iPad14,4", "iPad Pro 11 inch 4th Gen (WiFi+Cellular)", "iPad Pro 11 inch 4th Gen (M2) (WiFi+Cellular)"},
+            {"iPad14,5", "iPad Pro 12.9 inch 6th Gen (WiFi)", "iPad Pro 12.9 inch 6th Gen (M2) (WiFi)"},
+            {"iPad14,6", "iPad Pro 12.9 inch 6th Gen (WiFi+Cellular)", "iPad Pro 12.9 inch 6th Gen (M2) (WiFi+Cellular)"},
+            {"iPad14,8", "iPad Air 11 inch 6th Gen (WiFi)", "iPad Air 11 inch 6th Gen (M2) (WiFi)"},
+            {"iPad14,9", "iPad Air 11 inch 6th Gen (WiFi+Cellular)", "iPad Air 11 inch 6th Gen (M2) (WiFi+Cellular)"},
+            {"iPad14,10", "iPad Air 13 inch 6th Gen (WiFi)", "iPad Air 13 inch 6th Gen (M2) (WiFi)"},
+            {"iPad14,11", "iPad Air 13 inch 6th Gen (WiFi+Cellular)", "iPad Air 13 inch 6th Gen (M2) (WiFi+Cellular)"},
+            {"iPad15,3", "iPad Air 11-inch 7th Gen (WiFi)", "iPad Air 11-inch 7th Gen (M3) (WiFi)"},
+            {"iPad15,4", "iPad Air 11-inch 7th Gen (WiFi+Cellular)", "iPad Air 11-inch 7th Gen (M3) (WiFi+Cellular)"},
+            {"iPad15,5", "iPad Air 13-inch 7th Gen (WiFi)", "iPad Air 13-inch 7th Gen (M3) (WiFi)"},
+            {"iPad15,6", "iPad Air 13-inch 7th Gen (WiFi+Cellular)", "iPad Air 13-inch 7th Gen (M3) (WiFi+Cellular)"},
+            {"iPad16,8", "iPad Air 11-inch 8th Gen (WiFi)", "iPad Air 11-inch 8th Gen (M4) (WiFi)"},
+            {"iPad16,9", "iPad Air 11-inch 8th Gen (WiFi+Cellular)", "iPad Air 11-inch 8th Gen (M4) (WiFi+Cellular)"},
+            {"iPad16,10", "iPad Air 13-inch 8th Gen (WiFi)", "iPad Air 13-inch 8th Gen (M4) (WiFi)"},
+            {"iPad16,11", "iPad Air 13-inch 8th Gen (WiFi+Cellular)", "iPad Air 13-inch 8th Gen (M4) (WiFi+Cellular)"},
+            {"iPad16,3", "iPad Pro 11 inch 5th Gen (WiFi)", "iPad Pro 11 inch 5th Gen (M4) (WiFi)"},
+            {"iPad16,4", "iPad Pro 11 inch 5th Gen (WiFi+Cellular)", "iPad Pro 11 inch 5th Gen (M4) (WiFi+Cellular)"},
+            {"iPad16,1", "iPad mini 7th Gen (WiFi)", "iPad mini 7th Gen (A17 Pro) (WiFi)"},
+            {"iPad16,2", "iPad mini 7th Gen (WiFi+Cellular)", "iPad mini 7th Gen (A17 Pro) (WiFi+Cellular)"},
+            {"iPad15,7", "iPad 11th Gen (WiFi)", "iPad 11th Gen (A16) (WiFi)"},
+            {"iPad15,8", "iPad 11th Gen (WiFi+Cellular)", "iPad 11th Gen (A16) (WiFi+Cellular)"},
+    };
+
+    /**
      * 기기 데이터를 읽어 Map&lt;식별자, 기종명&gt; 으로 돌려준다.
      *
      * <p>adamawolf/3048717 gist 미러(data/devices.txt)에 없는 식별자만
@@ -38,13 +98,9 @@ final class DeviceCatalog {
 
     static Map<String, String> loadMergedData(Path mirrorFile, Path supplementFile) throws IOException {
         Map<String, String> merged = loadData(mirrorFile);
-        // Reapply only these confirmed stale source labels; preserve any later mirror value.
-        merged.replace("iPad13,4", "iPad Pro 11 inch 5th Gen", "iPad Pro 11-inch (3rd generation)");
-        merged.replace("iPad13,5", "iPad Pro 11 inch 5th Gen", "iPad Pro 11-inch (3rd generation)");
-        merged.replace("iPad13,6", "iPad Pro 11 inch 5th Gen", "iPad Pro 11-inch (3rd generation)");
-        merged.replace("iPad13,7", "iPad Pro 11 inch 5th Gen", "iPad Pro 11-inch (3rd generation)");
-        merged.replace("iPad16,5", "iPad Pro 12.9 inch 7th Gen (WiFi)", "iPad Pro 13-inch (M4) (Wi-Fi)");
-        merged.replace("iPad16,6", "iPad Pro 12.9 inch 7th Gen (WiFi+Cellular)", "iPad Pro 13-inch (M4) (Wi-Fi + Cellular)");
+        for (String[] c : NAME_CORRECTIONS) {
+            merged.replace(c[0], c[1], c[2]); // 원본 값이 옛값과 같을 때만 바꾼다. 원본이 고쳐지면 원본이 우선한다.
+        }
         loadData(supplementFile).forEach(merged::putIfAbsent);
         return merged;
     }
@@ -173,19 +229,26 @@ final class DeviceCatalog {
             {"Mini", "미니"},
             {"Air", "에어"},
             {"Duo", "듀오"},
+            {"Neo", "네오"},
             {"Ultra", "울트라"},
             {"Series", "시리즈"},
             // 일반 토큰
-            {"inch", "인치"},
             {"generation", "세대"},
             {"Wi-Fi", "와이파이"},
+            {"WiFi", "와이파이"},
             {"Cellular", "셀룰러"},
             {"case", "케이스"},
     };
 
-    /** 기종명을 한글 표기로 치환(부분 일치 토큰 교체). 숫자/괄호 등은 그대로 둔다. */
+    /** "2nd Gen", "3rd generation" 처럼 영문 서수로 적은 세대 표기. */
+    private static final Pattern ORDINAL_GEN = Pattern.compile("(\\d+)(?:st|nd|rd|th) (?:Gen|generation)\\b");
+    /** "11-inch", "11 inch". 한글 표기에서는 "11인치"로 붙인다. */
+    private static final Pattern INCH = Pattern.compile("(\\d)[- ]inch\\b");
+
+    /** 기종명을 한글 표기로 치환(부분 일치 토큰 교체). 서수 세대는 "2세대"로, 크기는 "11인치"로, 나머지 숫자/괄호 등은 그대로 둔다. */
     static String toKorean(String name) {
-        String s = name;
+        String s = ORDINAL_GEN.matcher(name).replaceAll("$1세대");
+        s = INCH.matcher(s).replaceAll("$1인치");
         for (String[] t : KO_TOKENS) {
             s = s.replace(t[0], t[1]);
         }
@@ -198,6 +261,12 @@ final class DeviceCatalog {
             int c = a.category.compareTo(b.category);
             if (c != 0) {
                 return c;
+            }
+            // Mac 은 제품군 이름이 없는 새 체계(Mac17,8)가 옛 체계(MacBookPro18,3, iMac21,1)보다 최신이라 앞에 둔다.
+            boolean newA = a.identifier.matches("Mac\\d.*");
+            boolean newB = b.identifier.matches("Mac\\d.*");
+            if (newA != newB) {
+                return newA ? -1 : 1;
             }
             int[] na = majorMinor(a.identifier);
             int[] nb = majorMinor(b.identifier);

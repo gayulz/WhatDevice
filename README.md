@@ -6,7 +6,7 @@
 - **프레임워크 없음**: 화면은 순수 HTML + CSS + 바닐라 JS.
 - **서버·DB 없음**: Java(Gradle) 빌드 스크립트가 데이터를 읽어 정적 HTML(`dist/`)을 한 번에 생성.
 - **데이터**: [adamawolf/apple_device_identifiers](https://gist.github.com/adamawolf/3048717) gist 미러(`data/devices.txt`)를 기본으로 사용합니다. CI가 주 1회 자동 동기화하며, 원본에 없는 출시 기기는 출처를 확인한 `data/devices-supplement.txt`로 보강합니다. 같은 식별자는 gist 값을 우선합니다.
-- **범위**: iPhone · iPad · Watch · iPod · Simulator (2026-10-26 기준 총 236개 식별자). 같은 모델의 지역별 식별자는 각각 수록합니다. 카테고리는 `BuildSite.CATEGORIES` 상수입니다.
+- **범위**: iPhone, iPad, Mac, Watch, iPod, Simulator (2026-12-25 기준 총 402개 식별자: iPhone 67, iPad 108, Mac 155, Watch 62, iPod 7, Simulator 3). 같은 모델의 지역별 식별자는 각각 수록합니다. 카테고리는 `BuildSite.CATEGORIES` 상수입니다.
 
 ---
 
@@ -15,16 +15,28 @@
 ```
 WhatDevice/
 ├── data/
-│   └── devices.txt         # adamawolf gist 미러 (CI 주간 자동 동기화 — 수기 편집 금지)
+│   ├── devices.txt             # adamawolf gist 미러 (CI 주간 자동 동기화, 수기 편집 금지)
+│   └── devices-supplement.txt  # 원본에 없는 기기 보강 (출처와 확인일 기록)
 ├── templates/
 │   ├── layout.html         # 공통 레이아웃(헤더/푸터/메타/다크모드)
 │   └── device.html         # 기기 상세 본문 템플릿
 ├── .github/workflows/build.yml                   # 동기화 + 빌드 + Pages 배포
 ├── content/                # 가이드·정책 페이지 본문(HTML 조각)
-├── static/                 # 그대로 dist/ 로 복사 (style.css, search.js, theme.js, favicon.svg)
-├── src/main/java/com/whatdevice/BuildSite.java   # 빌드 스크립트
+├── static/                 # 그대로 dist/ 로 복사 (style.css, search.js, theme.js, favicon.svg, 소유확인과 IndexNow 키 파일)
+├── src/main/java/com/whatdevice/
+│   ├── BuildSite.java      # 빌드 진입점
+│   ├── DeviceCatalog.java  # 데이터 병합, 이름 교정 표, 한글 표기, 정렬
+│   ├── CategoryPages.java  # 카테고리 허브
+│   ├── ContentPages.java   # 가이드, 정책, 404 페이지
+│   ├── SeoMarkup.java      # JSON-LD, 소유확인 메타, 기기 상세 문구
+│   ├── SeoFiles.java       # sitemap, robots, llms.txt, devices.csv
+│   └── Ads.java            # 광고 슬롯
+├── src/test/
+│   ├── java/com/whatdevice/DeviceDataTest.java   # 데이터, 광고, SEO 검증
+│   └── js/search-test.js                         # 검색 동작 검증 (Node)
 ├── build.gradle / settings.gradle
 ├── dist/                   # 빌드 결과물 (배포 대상, git 추적 안 함)
+├── AGENTS.md               # AI 작업 지침
 ├── DECISIONS.md            # 자율 판단 결정 기록
 └── README.md
 ```
@@ -35,6 +47,7 @@ WhatDevice/
 
 - **JDK 17** (`build.gradle`의 Java toolchain과 동일)
 - **Gradle 8.x** (CI의 wrapper 버전은 8.10.2)
+- **Node.js** (`gradle check`의 검색 테스트에 필요)
 - 인터넷 연결 (최초 wrapper 사용 시 Gradle 배포본 다운로드). 프로젝트 외부 라이브러리 의존성은 없습니다.
 
 ---
@@ -87,11 +100,11 @@ python3 -m http.server 8000
    - `main` 에 푸시하면 `.github/workflows/build.yml` 이 빌드·배포까지 자동으로 합니다(현재 **활성**).
 4. 배포 후 Google Search Console에 사이트를 등록하고 `sitemap.xml`을 제출합니다.
 
-### 분석·광고 (현재 운영 중)
+### 광고 (현재 운영 중)
 
 `templates/layout.html` 에 실제 ID 가 들어가 있습니다.
 
-- Google Search Console 소유권 확인 메타태그 · Google Tag Manager (`GTM-5N22XGPL`)
+- Google Search Console 소유권 확인 메타태그 (방문 분석 도구는 사용하지 않음)
 - 카카오 애드핏 — 슬롯 정의는 `Ads.AD_SLOTS`(3슬롯), 마크업은 `.ad-slot`. 한 페이지에 같은 단위 ID를 두 번 쓸 수 없어 페이지당 최대 3개
 - 쿠팡 파트너스 추천 배너 — 마크업은 `.coupang-slot`
 
@@ -131,6 +144,8 @@ python3 -m http.server 8000
 
 - 로컬 검증·재빌드는 `gradle check run --no-daemon`입니다. wrapper가 준비된 환경은 `./gradlew check run --no-daemon`을 사용합니다.
 - `src/test/java/com/whatdevice/DeviceDataTest.java`가 최신 iPhone 식별자·지역별 모델·한글 표기를 외부 테스트 라이브러리 없이 검증합니다.
+- 검색 동작은 `src/test/js/search-test.js`가 고정 자료 `devices-fixture.json`으로 검증합니다. `gradle check`에서 실행됩니다.
+- 원본의 오기와 빠진 칩 표기는 `DeviceCatalog.NAME_CORRECTIONS` 표에서 고칩니다. 원본 값이 표의 옛값과 같을 때만 바뀌므로, 원본이 고쳐지면 원본이 우선합니다.
 - 홈의 사용법·확인 기준은 `content/home-intro.html`에서 관리하며, 검색 중에는 기존 기기 목록과 함께 숨깁니다.
 - 출처를 확인한 기기별 보강 본문은 `content/device-*.html`에 둡니다. `BuildSite.readDeviceDetails`가 해당 식별자에 연결하며, 근거 자료가 없는 기기에는 추가 사양을 추정해서 표시하지 않습니다.
 
